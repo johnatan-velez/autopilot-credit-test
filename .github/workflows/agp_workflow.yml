@@ -28,7 +28,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  # id-token: write  # Only needed for AWS Bedrock OIDC — not used with Anthropic API
+  id-token: write  # Only needed for AWS Bedrock OIDC — not used with Anthropic API
 
 concurrency:
   group: agp-workflow
