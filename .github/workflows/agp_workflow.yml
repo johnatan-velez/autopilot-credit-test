@@ -116,7 +116,7 @@ jobs:
           # and ensure the AWS OIDC step (Step 2) is active.
 
           # Guide dashboard tracking token
-          AGP_API_TOKEN: ${{ secrets.AGP_API_TOKEN }}
+          # AGP_API_TOKEN: ${{ secrets.AGP_API_TOKEN }}
           AGP_API_URL: https://api.guide-dev.sonatype.dev
 
           # GitHub token for creating pull requests
