@@ -1,0 +1,125 @@
+# Sonatype Guide — Agentic Patches (AGP) Workflow
+# Learn more: https://guide.sonatype.com
+# File: .github/workflows/agp_workflow.yml
+
+name: "Sonatype Guide - Agentic Patches"
+
+on:
+  schedule:
+    # Run weekly on Monday at 09:00 UTC
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'AGP run mode (full, vulnerabilities, outdated)'
+        required: false
+        type: string
+        default: 'full'
+      vulnerabilities:
+        description: 'Comma-separated list of specific CVEs to fix (optional)'
+        required: false
+        type: string
+      verbose:
+        description: 'Enable verbose logging'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  # id-token: write  # Only needed for AWS Bedrock OIDC — not used with Anthropic API
+
+concurrency:
+  group: agp-workflow
+  cancel-in-progress: false
+
+jobs:
+  agp:
+    runs-on: self-hosted
+    timeout-minutes: 60
+
+    steps:
+      # Step 1: Checkout the repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Step 2: AWS OIDC credentials (only needed for AWS Bedrock)
+      # Uncomment if switching to AWS Bedrock as the AI provider.
+      # - name: Configure AWS credentials
+      #   uses: aws-actions/configure-aws-credentials@v4
+      #   with:
+      #     role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+      #     aws-region: us-east-1
+
+      # Step 3: Private registry authentication
+      # This project uses Maven Central (no private registry detected).
+      # Uncomment and configure if you add a private Maven repository.
+      # - name: Configure Maven settings for private registry
+      #   uses: whelk-io/maven-settings-xml-action@v22
+      #   with:
+      #     servers: >
+      #       [
+      #         {
+      #           "id": "private-repo",
+      #           "username": "${{ secrets.MAVEN_USERNAME }}",
+      #           "password": "${{ secrets.MAVEN_PASSWORD }}"
+      #         }
+      #       ]
+      #     repositories: >
+      #       [
+      #         {
+      #           "id": "private-repo",
+      #           "url": "https://your-registry.example.com/repository/maven-releases/"
+      #         }
+      #       ]
+
+      # Step 4: Run Sonatype AGP
+      - name: Run Sonatype Guide - Agentic Patches
+        uses: sonatype/agp-action@v1
+        with:
+          mode: ${{ inputs.mode || 'full' }}
+          vulnerabilities: ${{ inputs.vulnerabilities }}
+          create-pr: 'true'
+          dry-run: 'false'
+          verbose: ${{ inputs.verbose || 'false' }}
+          docker-registry: sonatype.repo.sonatype.app/docker-all
+          docker-username: ${{ secrets.DOCKER_USERNAME }}
+          docker-password: ${{ secrets.DOCKER_PASSWORD }}
+
+          # Maven settings.xml — uncomment if using a private Maven registry
+          # maven-settings-xml: |
+          #   <settings>
+          #     <servers>
+          #       <server>
+          #         <id>private-repo</id>
+          #         <username>${{ secrets.MAVEN_USERNAME }}</username>
+          #         <password>${{ secrets.MAVEN_PASSWORD }}</password>
+          #       </server>
+          #     </servers>
+          #   </settings>
+
+          # npm — not applicable for this Maven project
+          # npmrc-content: |
+          #   //your-registry.example.com/:_authToken=${{ secrets.NPM_TOKEN }}
+          #   registry=https://your-registry.example.com/
+
+          # Python — not applicable for this Maven project
+          # pip-index-url: https://${{ secrets.PIP_USERNAME }}:${{ secrets.PIP_PASSWORD }}@your-registry.example.com/simple/
+          # pip-extra-index-url: https://pypi.org/simple/
+
+        # Step 5: Environment variables
+        env:
+          # Anthropic API key for AI-powered fix attempts
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # If switching to AWS Bedrock, comment out ANTHROPIC_API_KEY above
+          # and ensure the AWS OIDC step (Step 2) is active.
+
+          # Guide dashboard tracking token
+          AGP_API_TOKEN: ${{ secrets.AGP_API_TOKEN }}
+          AGP_API_URL: https://api.guide-dev.sonatype.dev
+
+          # GitHub token for creating pull requests
+          GITHUB_TOKEN: ${{ github.token }}
+          # If your org restricts the default token, use a PAT instead:
+          # GITHUB_TOKEN: ${{ secrets.AGP_GITHUB_TOKEN }}

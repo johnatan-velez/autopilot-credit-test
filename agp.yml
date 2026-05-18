@@ -1,0 +1,77 @@
+# Sonatype Guide — Agentic Patches (AGP) Configuration
+# Learn more: https://guide.sonatype.com
+# File: agp.yml (repository root)
+
+# Required schema version
+version: "1"
+
+# Paths and packages AGP should skip during scanning
+ignore:
+  paths:
+    - "**/target/**"        # Maven build output
+    - "**/.idea/**"         # IntelliJ IDEA project files
+    - "**/.mvn/wrapper/**"  # Maven wrapper internals
+  packages: []
+    # Add package names to never upgrade, e.g.:
+    # - "org.apache.logging.log4j:log4j-core"
+
+# AI agent for automated fix attempts
+agent:
+  enabled: true
+  provider: anthropic
+  model: claude-sonnet-4-5
+  maxFixAttempts: 3
+  timeout: 30m
+
+# Build validation after each upgrade attempt
+validation:
+  enabled: true
+  commands:
+    - "mvn compile -q"
+  timeout: 10m
+
+# Pull request settings
+pr:
+  labels:
+    - dependencies
+    - automated
+    - agp
+  draft: false
+  titleTemplate: "chore(deps): {{.GroupName}}"
+  branchTemplate: "agp/{{.GroupID}}"
+  reviewers: []
+    # Add GitHub usernames for auto-requesting reviews:
+    # - "username"
+
+# Rate limiting to avoid PR floods
+limits:
+  maxOpenPRs: 5
+  maxPRsPerRun: 10
+  waitPeriod:
+    major: 7d
+    minor: 3d
+    patch: 1d
+
+# Auto-merge settings (disabled by default for safety)
+# automerge:
+#   enabled: false
+#   method: squash  # "squash", "merge", or "rebase"
+
+# How to group dependency updates into PRs
+grouping:
+  strategy: individual
+  # rules: []
+  # Example: group all Spring Framework updates into one PR
+  # rules:
+  #   - name: spring-framework
+  #     match:
+  #       - "org.springframework:*"
+
+# Monorepo per-project overrides (not applicable — single Maven project)
+# projects:
+#   backend:
+#     path: backend
+#     ecosystem: maven
+#     validation:
+#       enabled: true
+#       commands: ["mvn compile -q"]
